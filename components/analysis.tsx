@@ -1,0 +1,157 @@
+"use client";
+
+import { useState } from "react";
+import { useCan } from "@/components/shell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { api, money, useAction, type Row } from "@/lib/client";
+
+const statusColor = (status: string) =>
+  status === "failed" || status === "fail" ? "destructive" : status === "done" || status === "pass" ? "default" : "secondary";
+
+const defaults: Row = { price: 40, delivery: 25, availability: 15, payment: 10, history: 10 };
+
+// Workflow stages, supplier comparison, policy check and the human decision.
+export function Analysis({ requestId, status, workflow, onChange }: {
+  requestId: number;
+  status: string;
+  workflow: Row | null;
+  onChange: () => void;
+}) {
+  const can = useCan();
+  const [weights, setWeights] = useState<Row>(workflow?.weights ?? defaults);
+  const [choice, setChoice] = useState("");
+  const [comment, setComment] = useState("");
+  const { run, busy, error } = useAction();
+  const post = (action: string, body?: unknown) =>
+    run(async () => {
+      await api(`requests/${requestId}/${action}`, "POST", body);
+      onChange();
+    });
+
+  const output = (name: string) => workflow?.steps.find((step: Row) => step.name === name)?.output;
+  const comparison = output("compare");
+  const policy = output("policy_check");
+  const waiting = workflow?.status === "waiting_approval";
+  const open = status === "submitted" || status === "in_review";
+  const selected = Number(choice || comparison?.recommendedQuotationId || 0);
+
+  return (
+    <section className="space-y-4">
+      <h2 className="font-semibold">AI analysis</h2>
+      {can("request:review") && open && (
+        <div className="flex flex-wrap items-end gap-2">
+          {Object.keys(defaults).map((key) => (
+            <label key={key} className="flex flex-col text-xs capitalize">
+              {key} weight
+              <Input type="number" min="0" max="100" className="w-24" value={weights[key]} onChange={(e) => setWeights({ ...weights, [key]: Number(e.target.value) })} />
+            </label>
+          ))}
+          <Button disabled={busy || workflow?.status === "running"} onClick={() => post("analyse", { weights })}>
+            Run analysis
+          </Button>
+          {workflow?.status === "failed" && (
+            <Button variant="outline" onClick={() => post("retry")}>
+              Retry from failed step
+            </Button>
+          )}
+        </div>
+      )}
+
+      {workflow && (
+        <div className="flex flex-wrap gap-2 text-sm">
+          {workflow.steps.map((step: Row) => (
+            <div key={step.name} className="rounded border p-2">
+              <p>{step.name.replace("_", " ")}</p>
+              <Badge variant={statusColor(step.status)}>{step.status}</Badge>
+              {step.attempts > 1 && <span className="ml-1 text-xs">attempt {step.attempts}</span>}
+              {step.finished_at && <p className="text-xs text-muted-foreground">{new Date(step.finished_at).toLocaleString()}</p>}
+              {step.error && <p className="max-w-60 text-xs text-destructive">{step.error}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {comparison && (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {["Rank", "Supplier", "Total", "Delivery", "Credit", "Items covered", "Score"].map((head) => (
+                  <TableHead key={head}>{head}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {comparison.ranked.map((row: Row, i: number) => (
+                <TableRow key={row.quotationId}>
+                  <TableCell>{i + 1}</TableCell>
+                  <TableCell>
+                    {row.supplier} {row.quotationId === comparison.recommendedQuotationId && <Badge>recommended</Badge>}
+                  </TableCell>
+                  <TableCell>
+                    {money(row.total)} {row.overBudget && <Badge variant="destructive">over budget</Badge>}
+                  </TableCell>
+                  <TableCell>{row.deliveryDays ?? "?"} days</TableCell>
+                  <TableCell>{row.paymentTermsDays ?? "?"} days</TableCell>
+                  <TableCell>{Math.round(row.coverage * 100)}%</TableCell>
+                  <TableCell>{row.score}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <p className="text-sm">{comparison.explanation}</p>
+        </>
+      )}
+
+      {policy && (
+        <div className="space-y-2">
+          <h3 className="font-semibold">Policy check</h3>
+          {policy.note && <p className="text-sm text-muted-foreground">{policy.note}</p>}
+          {policy.findings.map((finding: Row, i: number) => (
+            <div key={i} className="rounded border p-3 text-sm">
+              <Badge variant={statusColor(finding.status)}>{finding.status}</Badge> {finding.rule}
+              <p>{finding.reason}</p>
+              <details>
+                <summary className="cursor-pointer text-muted-foreground">Source: {finding.citation.title}</summary>
+                <p className="whitespace-pre-wrap text-xs">{finding.citation.excerpt}</p>
+              </details>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {open && can("request:reject") && (
+        <div className="space-y-2 rounded border p-3">
+          <h3 className="font-semibold">Decision</h3>
+          <Input placeholder="Reviewer comment" value={comment} onChange={(e) => setComment(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            {waiting && can("request:approve") && (
+              <>
+                <NativeSelect value={String(selected)} onChange={(e) => setChoice(e.target.value)}>
+                  {comparison?.ranked
+                    .filter((row: Row) => row.eligible)
+                    .map((row: Row) => (
+                      <option key={row.quotationId} value={row.quotationId}>
+                        {row.supplier}
+                      </option>
+                    ))}
+                </NativeSelect>
+                <Button disabled={busy || !selected} onClick={() => post("approve", { quotationId: selected, comment })}>
+                  Approve and create order
+                </Button>
+              </>
+            )}
+            <Button variant="destructive" disabled={busy} onClick={() => post("reject", { comment })}>
+              Reject request
+            </Button>
+          </div>
+        </div>
+      )}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </section>
+  );
+}

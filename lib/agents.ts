@@ -60,7 +60,7 @@ export async function extractionAgent(orgId: number, text: string, requestedItem
 export async function comparisonAgent(orgId: number, ranked: Ranked[]) {
   const system =
     "Explain in at most 4 short sentences why the first quotation is ranked first. Use only the figures given. Do not calculate new numbers.";
-  const input = JSON.stringify(ranked.map(({ quotationId: _q, supplierId: _s, ...row }) => row));
+  const input = JSON.stringify(ranked, (key, value) => (key === "quotationId" || key === "supplierId" ? undefined : value));
   const result = await generateJson(orgId, "explanation", system, input, z.object({ explanation: z.string() }));
   return result.explanation;
 }

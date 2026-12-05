@@ -2,7 +2,7 @@
 // Every query filters by user.orgId, which comes from the login and never from the request.
 import { z } from "zod";
 import { isMock } from "./ai";
-import { can, hashPassword, login, userFromToken, type Permission, type User } from "./auth";
+import { can, hashPassword, login, permissionsOf, userFromToken, type Permission, type User } from "./auth";
 import { one, query } from "./db";
 import { indexDocument, readUpload, saveDocument } from "./documents";
 import { HttpError } from "./errors";
@@ -370,7 +370,7 @@ export async function handle(request: Request): Promise<Response> {
 
     const user = await userFromToken(tokenFrom(request));
     if (!user) throw new HttpError(401, "Please log in");
-    if (request.method === "GET" && path === "me") return Response.json({ ...user, mockAi: isMock() });
+    if (request.method === "GET" && path === "me") return Response.json({ ...user, permissions: permissionsOf(user), mockAi: isMock() });
 
     const route = match(request.method, path.split("/"));
     if (!route) throw new HttpError(404, "Not found");

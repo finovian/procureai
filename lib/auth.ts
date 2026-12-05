@@ -35,6 +35,11 @@ export function can(user: User, permission: Permission) {
   return (permissions[permission] as Role[]).includes(user.role);
 }
 
+// Sent to the browser so it can hide buttons. The API still checks every call.
+export function permissionsOf(user: User) {
+  return (Object.keys(permissions) as Permission[]).filter((permission) => can(user, permission));
+}
+
 function secret() {
   if (!process.env.AUTH_SECRET) throw new Error("AUTH_SECRET is not set");
   return new TextEncoder().encode(process.env.AUTH_SECRET);
