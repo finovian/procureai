@@ -51,6 +51,7 @@ describe("role permissions", () => {
     expect((await send("", "GET", "requests")).status).toBe(401);
     expect((await send(employee, "GET", "suppliers")).status).toBe(403);
     expect((await send(employee, "GET", "orders")).status).toBe(403);
+    expect((await send(employee, "GET", "dashboard")).status).toBe(403);
     expect((await send(approver, "POST", "requests", {})).status).toBe(403);
     expect((await send(manager, "POST", "users", {})).status).toBe(403);
   });

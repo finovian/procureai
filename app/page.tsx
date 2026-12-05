@@ -1,21 +1,24 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useCan } from "@/components/shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { money, useApi } from "@/lib/client";
 
 export default function Dashboard() {
   const can = useCan();
-  const { data, error } = useApi(can("dashboard:view") ? "dashboard" : null);
+  const router = useRouter();
+  const allowed = can("dashboard:view");
+  const home = can("org:manage") ? "/admin" : "/requests";
+  const { data, error } = useApi(allowed ? "dashboard" : null);
 
-  if (!can("dashboard:view")) {
-    return (
-      <p>
-        Go to <Link href="/admin" className="underline">Organizations</Link>.
-      </p>
-    );
-  }
+  // Employees and the super admin have no dashboard, so they start on their own page.
+  useEffect(() => {
+    if (!allowed) router.replace(home);
+  }, [allowed, home, router]);
+
+  if (!allowed) return null;
   if (!data) return <p>{error || "Loading..."}</p>;
 
   const cards = [

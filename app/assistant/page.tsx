@@ -28,7 +28,7 @@ export default function Assistant() {
     <>
       <h1 className="text-xl font-semibold">Assistant</h1>
       <p className="text-sm text-muted-foreground">
-        Try: &quot;How many quotations are required?&quot;, &quot;Tell me about supplier Western Metals&quot; or &quot;Draft an order
+        Ask about company rules or a supplier. It asks you to confirm before it creates anything. Try: &quot;How many quotations are required?&quot;, &quot;Tell me about supplier Western Metals&quot; or &quot;Draft an order
         for request 12 from supplier 2&quot;.
       </p>
       <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask a question" />

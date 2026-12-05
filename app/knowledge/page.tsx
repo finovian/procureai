@@ -25,6 +25,7 @@ export default function Knowledge() {
   return (
     <>
       <h1 className="text-xl font-semibold">Knowledge base</h1>
+      <p className="text-sm text-muted-foreground">Company rules and contracts. The AI reads these when it checks a purchase.</p>
       {can("knowledge:manage") && (
         <form onSubmit={upload} className="flex flex-wrap gap-2">
           <NativeSelect name="kind" defaultValue="policy">

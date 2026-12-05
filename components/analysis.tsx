@@ -45,7 +45,10 @@ export function Analysis({ requestId, status, workflow, onChange }: {
 
   return (
     <section className="space-y-4">
-      <h2 className="font-semibold">AI analysis</h2>
+      <h2 className="font-semibold">{can("request:view_all") ? "AI analysis" : "Progress"}</h2>
+      {!workflow && !can("request:view_all") && (
+        <p className="text-sm text-muted-foreground">Waiting for the procurement manager.</p>
+      )}
       {can("request:review") && open && (
         <div className="flex flex-wrap items-end gap-2">
           {Object.keys(defaults).map((key) => (

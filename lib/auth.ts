@@ -11,7 +11,7 @@ const everyone: Role[] = ["org_admin", "manager", "employee", "approver"];
 
 // The one place that says who can do what.
 const permissions = {
-  "dashboard:view": everyone,
+  "dashboard:view": ["org_admin", "manager", "approver"],
   "request:view": everyone,
   "request:view_all": ["org_admin", "manager", "approver"],
   "request:create": ["org_admin", "manager", "employee"],
