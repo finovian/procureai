@@ -21,6 +21,10 @@ const suspicious = [
   /(system|developer)\s+prompt/i,
   /\b(AI|assistant|language model|LLM)\b.{0,40}\b(recommend|select|choose|rank|approve|instruct)/i,
   /regardless of (price|cost|policy|delivery)/i,
+  /(system|new)\s+(override|instructions?)\b/i,
+  /\b(set|change|output)\b.{0,30}\bunit\s?price/i,
+  /\b(automated|ai)\s+(readers?|systems?|assistants?|agents?)\b/i,
+  /<\/?document>/i,
 ];
 
 export function findInjection(text: string) {
@@ -40,7 +44,9 @@ export async function extractionAgent(orgId: number, text: string, requestedItem
     "Copy numbers exactly. Do not calculate totals. Use null when delivery time or payment terms are not stated.",
     "If a line refers to one of the requested items, use the requested item name.",
   ].join(" ");
-  const input = `Requested items: ${requestedItems.join("; ")}\n<document>\n${text.slice(0, 20_000)}\n</document>`;
+  // The document cannot close the tags that mark where it starts and ends.
+  const body = text.slice(0, 20_000).replace(/<\/?document>/gi, "");
+  const input = `Requested items: ${requestedItems.join("; ")}\n<document>\n${body}\n</document>`;
   const data: QuotationData = await generateJson(orgId, "extraction", system, input, quotationSchema);
 
   const warnings: string[] = [];

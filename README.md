@@ -101,6 +101,8 @@ A supplier can write anything in a quotation. The protection is in the structure
 5. Text that looks like an instruction raises a warning for the reviewer.
 6. Nothing becomes a purchase order without a person approving it.
 
+The extraction agent can in principle be talked into wrong numbers. In our attempts with Gemini it kept the real ones, which is not a guarantee.
+
 A document that states false prices would still be read as written. That is why the reviewer sees the original text next to the extracted values and can correct them.
 
 ## Organization isolation
@@ -124,6 +126,7 @@ Skipped: all bonus items, a job queue, storing original files (the extracted tex
 Known limits:
 - Instruction detection is a short list of patterns. It will miss rewordings. It only warns; the protection does not depend on it.
 - The policy check is the model's judgement with a citation. It is advice for the approver, not an enforced rule.
+- The policy check covers the recommended quotation only. If the approver picks another one, it is not checked again.
 - Delivery performance is a field on the supplier. It is not calculated from past orders.
 - AI cost is an estimate from list prices.
 
@@ -133,6 +136,6 @@ Each model call has a 30 second timeout and up to three attempts for rate limits
 
 ## Evaluation and tests
 
-17 scenarios with expected and actual results, latency, tokens and cost: [docs/evaluation.md](docs/evaluation.md).
+18 scenarios with expected and actual results, latency, tokens and cost: [docs/evaluation.md](docs/evaluation.md).
 
 Automated tests in `tests/` cover organization isolation, role permissions, extraction validation, price calculation, workflow execution, approval rules, tool permissions and recovery from a failed step.
