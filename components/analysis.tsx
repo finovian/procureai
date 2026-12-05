@@ -38,6 +38,10 @@ export function Analysis({ requestId, status, workflow, onChange }: {
   const waiting = workflow?.status === "waiting_approval";
   const open = status === "submitted" || status === "in_review";
   const selected = Number(choice || comparison?.recommendedQuotationId || 0);
+  // "Stopped" means no progress for two minutes, for example after a server restart.
+  const [openedAt] = useState(() => Date.now());
+  const stopped =
+    ["queued", "running"].includes(workflow?.status) && openedAt - new Date(workflow!.updated_at).getTime() > 120_000;
 
   return (
     <section className="space-y-4">
@@ -53,12 +57,12 @@ export function Analysis({ requestId, status, workflow, onChange }: {
           <Button disabled={busy || workflow?.status === "running"} onClick={() => post("analyse", { weights })}>
             Run analysis
           </Button>
-          {workflow?.status === "failed" && (
-            <Button variant="outline" onClick={() => post("retry")}>
-              Retry from failed step
-            </Button>
-          )}
         </div>
+      )}
+      {can("request:review") && (workflow?.status === "failed" || stopped) && (
+        <Button variant="outline" onClick={() => post("retry")}>
+          Retry from the unfinished step
+        </Button>
       )}
 
       {workflow && (

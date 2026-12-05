@@ -118,7 +118,7 @@ const routes: Route[] = [
   ["GET", "requests/:id", "request:view", async ({ user, id }) => {
     const purchaseRequest = await visibleRequest(user, id);
     const seesAll = can(user, "request:view_all");
-    const workflow = await one("select id, status, weights from workflows where request_id = $1", [id]);
+    const workflow = await one("select id, status, weights, updated_at from workflows where request_id = $1", [id]);
     return {
       request: purchaseRequest,
       documents: await query("select id, title, kind from documents where request_id = $1 and kind = 'supporting'", [id]),
@@ -173,6 +173,10 @@ const routes: Route[] = [
     const supplier = await one("select id from suppliers where id=$1 and org_id=$2", [Number(form.get("supplierId")), user.orgId]);
     if (!supplier) throw new HttpError(400, "Choose one of your suppliers");
     const file = await readUpload(form.get("file"));
+    // A new quotation makes an earlier comparison out of date, so the analysis has to be run again.
+    const running = await one("select 1 from workflows where request_id=$1 and status='running'", [id]);
+    if (running) throw new HttpError(409, "Wait for the analysis to finish");
+    await query("delete from workflows where request_id=$1", [id]);
     const documentId = await saveDocument(user.orgId, "quotation", file.title, file.text, id);
     return one("insert into quotations (org_id, request_id, supplier_id, document_id) values ($1,$2,$3,$4) returning id", [
       user.orgId, id, supplier.id, documentId,

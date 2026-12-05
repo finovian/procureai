@@ -37,6 +37,7 @@ const handlers = {
         totals(data).total,
         JSON.stringify(warnings),
       ]);
+      await setStatus(run.id, "running");
     }
     return { extracted: waiting.length };
   },
@@ -47,7 +48,7 @@ const handlers = {
       `select q.id as "quotationId", s.id as "supplierId", s.name as supplier,
               s.on_time_rate as "onTimeRate", s.rating, q.data
          from quotations q join suppliers s on s.id = q.supplier_id
-        where q.request_id = $1 and q.org_id = $2 order by q.id`,
+        where q.request_id = $1 and q.org_id = $2 and q.data is not null order by q.id`,
       [run.requestId, run.orgId],
     );
     const ranked = rank(candidates, request.items, request.budget, run.weights);
@@ -149,6 +150,7 @@ export async function runWorkflow(workflowId: number) {
       "update workflow_steps set status = 'running', attempts = attempts + 1, error = null, started_at = now() where id = $1",
       [step.id],
     );
+    await setStatus(run.id, "running");
     try {
       const output = await handlers[step.name as keyof typeof handlers](run);
       await query("update workflow_steps set status = 'done', output = $2, finished_at = now() where id = $1", [

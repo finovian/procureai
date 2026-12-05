@@ -6,7 +6,7 @@ import { closePool, one, query } from "../lib/db";
 import { search } from "../lib/documents";
 import * as mock from "../lib/mock";
 import { availability, rank, totals, type QuotationData } from "../lib/pricing";
-import { demoRequestId, loginAs, send, uploadSamples, waitForWorkflow } from "./helpers";
+import { demoRequestId, loginAs, sampleFile, send, uploadSamples, waitForWorkflow } from "./helpers";
 
 vi.mock("../lib/mock", { spy: true });
 
@@ -161,6 +161,18 @@ describe("workflow, approval and recovery", () => {
     await waitForWorkflow(requestId, "waiting_approval");
     const after = (await send(manager, "GET", `requests/${requestId}`)).data.quotations[0];
     expect(after.total).toBe(82600);
+  });
+
+  it("needs a new analysis when another quotation arrives", async () => {
+    const supplier = await one("select id from suppliers where name = 'Narmada Bearings'");
+    const form = new FormData();
+    form.set("supplierId", String(supplier!.id));
+    form.set("file", sampleFile("quotation-sharma-steel.txt"));
+    expect((await send(manager, "POST", `requests/${requestId}/quotations`, form)).status).toBe(200);
+    const choice = { quotationId: quickBuy, comment: "" };
+    expect((await send(approver, "POST", `requests/${requestId}/approve`, choice)).status).toBe(409);
+    await send(manager, "POST", `requests/${requestId}/analyse`, {});
+    await waitForWorkflow(requestId, "waiting_approval");
   });
 
   it("creates one order with its history after approval", async () => {
