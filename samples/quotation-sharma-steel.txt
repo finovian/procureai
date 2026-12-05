@@ -1,0 +1,10 @@
+SHARMA STEEL TRADERS - QUOTATION SST/2026/118
+
+Supplier: Sharma Steel Traders
+Item: Steel rod 12mm | Qty: 500 | Unit Price: 460
+Item: Ball bearing 6204 | Qty: 200 | Unit Price: 185
+Tax: 18%
+Delivery: 12 days
+Payment Terms: 30 days
+Condition: Prices are valid for 15 days from the date of quotation
+Condition: Freight is included
