@@ -1,0 +1,28 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: procureai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/test-database.sql:/docker-entrypoint-initdb.d/test-database.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "postgres", "-d", "procureai"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/procureai
+      TEST_DATABASE_URL: postgresql://postgres:postgres@db:5432/procureai_test
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
