@@ -62,7 +62,8 @@ export async function runAi<T>(
       if (attempt >= MAX_ATTEMPTS || !canRetry(error)) {
         throw new Error(`The AI step failed (${reason(error)}). Please try again.`);
       }
-      await new Promise((resolve) => setTimeout(resolve, waitMs * 2 ** (attempt - 1)));
+      const slower = (error as { status?: number }).status === 429 ? 5 : 1; // rate limits need longer
+      await new Promise((resolve) => setTimeout(resolve, slower * waitMs * 2 ** (attempt - 1)));
     }
   }
 }
