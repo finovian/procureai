@@ -1,4 +1,5 @@
 // Wipes the database and fills it with made-up demo data: npm run seed
+// With --empty it leaves only the super admin, so everything can be entered by hand: npm run seed -- --empty
 import { readFileSync } from "node:fs";
 import { hashPassword } from "../lib/auth";
 import { closePool, one, query } from "../lib/db";
@@ -41,6 +42,10 @@ async function main() {
   }
 
   await addUser(null, "Platform Admin", "super@procureai.test", "super_admin"); // user 1 of 20
+  if (process.argv.includes("--empty")) {
+    console.log("Database is empty. Only the super admin exists.");
+    return;
+  }
 
   // statuses of the 50 requests, spread over the three organizations (17 + 17 + 16)
   const plans = [

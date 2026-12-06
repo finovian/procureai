@@ -21,6 +21,8 @@ docker compose exec app npm test          # automated tests (mock AI)
 docker compose exec app npm run eval      # AI evaluation, then: docker compose exec app cat docs/evaluation.md
 ```
 
+For an empty database with only the super admin, run `npm run seed -- --empty` instead (inside Docker: `docker compose exec app npm run seed -- --empty`).
+
 Without Docker you need Node 24 and PostgreSQL with pgvector: `npm install`, `createdb procureai`, `createdb procureai_test`, `cp .env.example .env`, `npm run seed`, `npm run dev`.
 
 A free Gemini key comes from Google AI Studio. `AI_PROVIDER=mock` runs everything offline with simple text matching in place of the model. The screen shows a "Mock AI" label when it is on.
