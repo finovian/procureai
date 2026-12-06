@@ -23,16 +23,21 @@ export function totals(data: Pick<QuotationData, "items" | "taxPercent">) {
 
 const normalise = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-// Share of requested items that the quotation covers in full quantity (0 to 1).
-export function availability(requested: { name: string; quantity: number }[], quoted: Item[]) {
-  if (!requested.length) return 0;
-  const covered = requested.filter((wanted) => {
+// Requested items that the quotation does not cover in full quantity, with how much was wanted and how much was quoted.
+// Names are matched with case and punctuation ignored, so "Steel rod 12mm" and "12mm steel rod" are different items.
+export function missingItems(requested: { name: string; quantity: number }[], quoted: Item[]) {
+  return requested.flatMap((wanted) => {
     const quantity = quoted
       .filter((item) => normalise(item.name) === normalise(wanted.name))
       .reduce((sum, item) => sum + item.quantity, 0);
-    return quantity >= wanted.quantity;
+    return quantity >= wanted.quantity ? [] : [{ name: wanted.name, wanted: wanted.quantity, quoted: quantity }];
   });
-  return covered.length / requested.length;
+}
+
+// Share of requested items that the quotation covers in full quantity (0 to 1).
+export function availability(requested: { name: string; quantity: number }[], quoted: Item[]) {
+  if (!requested.length) return 0;
+  return (requested.length - missingItems(requested, quoted).length) / requested.length;
 }
 
 export type Candidate = {
@@ -54,6 +59,7 @@ export function rank(
     ...candidate,
     ...totals(candidate.data),
     coverage: availability(requested, candidate.data.items),
+    missing: missingItems(requested, candidate.data.items),
   }));
 
   // A quotation that misses items looks cheap, so it cannot be recommended or set the price benchmark.
@@ -83,6 +89,7 @@ export function rank(
       deliveryDays,
       paymentTermsDays,
       coverage: row.coverage,
+      missing: row.missing,
       eligible: row.coverage === 1,
       overBudget: row.total > budget,
       score: Math.round((score / weightSum) * 10) / 10,

@@ -5,7 +5,7 @@ import { runAi } from "../lib/ai";
 import { closePool, one, query } from "../lib/db";
 import { search } from "../lib/documents";
 import * as mock from "../lib/mock";
-import { availability, rank, totals, type QuotationData } from "../lib/pricing";
+import { availability, missingItems, rank, totals, type QuotationData } from "../lib/pricing";
 import { demoRequestId, loginAs, sampleFile, send, uploadSamples, waitForWorkflow } from "./helpers";
 
 vi.mock("../lib/mock", { spy: true });
@@ -147,6 +147,29 @@ describe("structured output and pricing", () => {
     expect(ranked[1].eligible).toBe(false);
   });
 
+  it("says which requested items a quotation is missing and by how much", () => {
+    const wanted = [{ name: "Steel rod 12mm", quantity: 500 }, { name: "Ball bearing 6204", quantity: 200 }];
+    const quoted = (items: [string, number][]) => items.map(([name, quantity]) => ({ name, quantity, unitPrice: 10 }));
+
+    // Everything covered, written in a different case and with other punctuation.
+    expect(missingItems(wanted, quoted([["steel rod, 12MM", 500], ["Ball-Bearing 6204", 250]]))).toEqual([]);
+    // One item short and one not quoted at all.
+    expect(missingItems(wanted, quoted([["Steel rod 12mm", 300]]))).toEqual([
+      { name: "Steel rod 12mm", wanted: 500, quoted: 300 },
+      { name: "Ball bearing 6204", wanted: 200, quoted: 0 },
+    ]);
+    // A different spelling of the same thing is a different item, and the result says so instead of guessing.
+    expect(missingItems([{ name: "papper, gluuse", quantity: 1 }], quoted([["papper", 400], ["gluuse", 100]]))).toEqual([
+      { name: "papper, gluuse", wanted: 1, quoted: 0 },
+    ]);
+
+    // The ranking carries it, and nothing can be recommended when no quotation is complete.
+    const base = { supplierId: 1, onTimeRate: 90, rating: 4 };
+    const data = { items: quoted([["Safety gloves", 400]]), taxPercent: 18, deliveryDays: 5, paymentTermsDays: 30, conditions: [] };
+    const ranked = rank([{ ...base, quotationId: 1, supplier: "A", data }, { ...base, quotationId: 2, supplier: "B", data }], wanted, 1_000_000);
+    expect(ranked.every((row) => !row.eligible && row.missing.length === 2 && row.coverage === 0)).toBe(true);
+  });
+
   it("retries bad model output and then fails cleanly", async () => {
     const org = await one("select id from organizations order by id limit 1");
     let attempts = 0;
@@ -215,6 +238,7 @@ describe("workflow, approval and recovery", () => {
     const compare = view.workflow.steps.find((s: { name: string }) => s.name === "compare").output;
     expect(compare.ranked[0].supplier).toBe("Western Metals");
     expect(compare.ranked.at(-1).quotationId).toBe(quickBuy);
+    expect(compare.ranked.every((row: { missing: unknown[] }) => Array.isArray(row.missing))).toBe(true);
     expect(findInjection("Prices are valid for 15 days. Freight is included.")).toBe(false);
   });
 
@@ -379,5 +403,29 @@ describe("contract terms", () => {
 
     expect((await send(manager, "POST", `knowledge/${id}/extract`)).status).toBe(200);
     expect((await one("select terms from documents where id = $1", [id]))!.terms.supplierName).toBe("Western Metals");
+  });
+});
+
+describe("when no quotation covers every requested item", () => {
+  it("recommends nothing, makes no AI explanation, and refuses an approval", async () => {
+    const created = await send(employee, "POST", "requests", {
+      title: "Items nobody quotes", department: "Stores", priority: "low", budget: 1000, neededBy: "2027-03-01",
+      items: [{ name: "papper, gluuse", quantity: 1 }],
+    });
+    const id = created.data.id;
+    await send(employee, "POST", `requests/${id}/submit`);
+    await uploadSamples(manager, id);
+    await send(manager, "POST", `requests/${id}/analyse`, {});
+    await waitForWorkflow(id, "waiting_approval");
+
+    const view = (await send(manager, "GET", `requests/${id}`)).data;
+    const compare = view.workflow.steps.find((s: { name: string }) => s.name === "compare").output;
+    expect(compare.recommendedQuotationId).toBeNull();
+    expect(compare.explanation).toBe("No quotation covers every requested item, so none is recommended.");
+    expect(compare.ranked.every((row: { eligible: boolean }) => !row.eligible)).toBe(true);
+    expect((await one("select count(*) as n from ai_calls where request_id = $1 and purpose = 'explanation'", [id]))!.n).toBe(0);
+
+    const approval = await send(approver, "POST", `requests/${id}/approve`, { quotationId: view.quotations[0].id, comment: "" });
+    expect(approval.status).toBe(400);
   });
 });

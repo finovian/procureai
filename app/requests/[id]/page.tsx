@@ -100,7 +100,7 @@ export default function RequestPage() {
       )}
 
       {request.status !== "draft" && (
-        <Analysis requestId={request.id} status={request.status} workflow={data.workflow} onChange={reload} />
+        <Analysis requestId={request.id} status={request.status} workflow={data.workflow} quotations={data.quotations} onChange={reload} />
       )}
 
       {data.order && (

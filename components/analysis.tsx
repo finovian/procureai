@@ -15,10 +15,11 @@ const statusColor = (status: string) =>
 const defaults: Row = { price: 40, delivery: 25, availability: 15, payment: 10, history: 10 };
 
 // Workflow stages, supplier comparison, policy check and the human decision.
-export function Analysis({ requestId, status, workflow, onChange }: {
+export function Analysis({ requestId, status, workflow, quotations = [], onChange }: {
   requestId: number;
   status: string;
   workflow: Row | null;
+  quotations?: Row[];
   onChange: () => void;
 }) {
   const can = useCan();
@@ -36,6 +37,12 @@ export function Analysis({ requestId, status, workflow, onChange }: {
   const comparison = output("compare");
   const policy = output("policy_check");
   const waiting = workflow?.status === "waiting_approval";
+  // Only a quotation that covers every requested item can be approved.
+  const eligible: Row[] = comparison?.ranked.filter((row: Row) => row.eligible) ?? [];
+  const noneComplete = waiting && !!comparison && eligible.length === 0;
+  // What the quotation itself lists, so a wrong file or a different spelling is easy to spot.
+  const listedIn = (quotationId: number): string[] =>
+    quotations.find((q) => q.id === quotationId)?.data?.items.map((item: Row) => item.name) ?? [];
   const open = status === "submitted" || status === "in_review";
   const selected = Number(choice || comparison?.recommendedQuotationId || 0);
   // "Stopped" means no progress for two minutes, for example after a server restart.
@@ -104,13 +111,29 @@ export function Analysis({ requestId, status, workflow, onChange }: {
                   </TableCell>
                   <TableCell>{row.deliveryDays ?? "?"} days</TableCell>
                   <TableCell>{row.paymentTermsDays ?? "?"} days</TableCell>
-                  <TableCell>{Math.round(row.coverage * 100)}%</TableCell>
+                  <TableCell>
+                    {Math.round(row.coverage * 100)}%
+                    {(row.missing ?? []).map((item: Row, j: number) => (
+                      <p key={j} className="text-xs text-destructive">
+                        Missing {item.name}: needs {item.wanted}, quoted {item.quoted}
+                      </p>
+                    ))}
+                    {row.missing?.length > 0 && listedIn(row.quotationId).length > 0 && (
+                      <p className="text-xs text-muted-foreground">Quotation lists: {listedIn(row.quotationId).join(", ")}</p>
+                    )}
+                  </TableCell>
                   <TableCell>{row.score}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
           <p className="text-sm">{comparison.explanation}</p>
+          {noneComplete && (
+            <p className="rounded border border-destructive/40 bg-destructive/5 p-3 text-sm">
+              No quotation covers every requested item, so none can be approved. The Items covered column shows what each one is
+              missing. Correct the request or the quotations and run the analysis again, or reject the request.
+            </p>
+          )}
         </>
       )}
 
@@ -136,16 +159,17 @@ export function Analysis({ requestId, status, workflow, onChange }: {
           <h3 className="font-semibold">Decision</h3>
           <Input placeholder="Reviewer comment" value={comment} onChange={(e) => setComment(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            {waiting && can("request:approve") && (
+            {noneComplete && can("request:approve") && (
+              <p className="self-center text-sm text-muted-foreground">Approval is not possible until a quotation covers every item.</p>
+            )}
+            {waiting && can("request:approve") && eligible.length > 0 && (
               <>
                 <NativeSelect value={String(selected)} onChange={(e) => setChoice(e.target.value)}>
-                  {comparison?.ranked
-                    .filter((row: Row) => row.eligible)
-                    .map((row: Row) => (
-                      <option key={row.quotationId} value={row.quotationId}>
-                        {row.supplier}
-                      </option>
-                    ))}
+                  {eligible.map((row: Row) => (
+                    <option key={row.quotationId} value={row.quotationId}>
+                      {row.supplier}
+                    </option>
+                  ))}
                 </NativeSelect>
                 <Button disabled={busy || !selected} onClick={() => post("approve", { quotationId: selected, comment })}>
                   Approve and create order

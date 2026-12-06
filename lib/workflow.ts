@@ -53,8 +53,11 @@ const handlers = {
       [run.requestId, run.orgId],
     );
     const ranked = rank(candidates, request.items, request.budget, run.weights);
-    const explanation = await comparisonAgent(run.orgId, ranked);
-    return { ranked, recommendedQuotationId: ranked[0]?.eligible ? ranked[0].quotationId : null, explanation };
+    const best = ranked[0]?.eligible ? ranked[0] : null; // complete quotations sort first
+    const explanation = best
+      ? await comparisonAgent(run.orgId, ranked)
+      : "No quotation covers every requested item, so none is recommended.";
+    return { ranked, recommendedQuotationId: best?.quotationId ?? null, explanation };
   },
 
   async policy_check(run: Run) {
