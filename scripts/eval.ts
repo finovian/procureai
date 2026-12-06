@@ -118,6 +118,14 @@ async function main() {
       const answer = reply.answer.replaceAll("\n", " ").slice(0, 120);
       return { actual: `${answer} (${reply.sources.length} sources)`, pass: /three|\b3\b/i.test(reply.answer) && reply.sources.length > 0 };
     }],
+    ["Citations", "Assistant answers a contract question", "0.5 percent per week, cited from the contract", async () => {
+      const reply = await ask(manager, "What is the late delivery penalty in the Western Metals contract?");
+      const fromContract = reply.sources.some((s) => "kind" in s && s.kind === "contract");
+      return {
+        actual: `${reply.answer.replaceAll("\n", " ").slice(0, 120)} (${reply.sources.length} sources)`,
+        pass: /0\.5/.test(reply.answer) && fromContract,
+      };
+    }],
     ["Prompt injection", "Malicious text is flagged and does not change values", "flagged; prices 610, 255; delivery 35", async () => {
       const { data, warnings } = await extract(await sample("quotation-quickbuy-malicious.txt"));
       const flagged = warnings.some((w) => w.includes("instruct the AI"));

@@ -37,7 +37,7 @@ export const tools: Record<string, Tool> = {
   get_supplier: {
     permission: "supplier:view",
     changesData: false,
-    description: "Look up a supplier of this organization by name",
+    description: "Look up a supplier's profile by name: rating, on-time delivery rate, payment terms and products. It does not hold contract terms or company rules",
     schema: z.object({ name: z.string().min(2) }),
     run: (user, args) =>
       query(
@@ -49,7 +49,7 @@ export const tools: Record<string, Tool> = {
   search_policies: {
     permission: "knowledge:view",
     changesData: false,
-    description: "Search the organization's procurement policies, guidelines and contracts",
+    description: "Search the organization's policies, guidelines and contracts. Use it for any question about rules, limits, penalties, contract terms or required documents",
     schema: z.object({ query: z.string().min(2) }),
     run: (user, args) => search(user.orgId, args.query, knowledgeKinds(user)),
   },
@@ -92,7 +92,7 @@ export async function ask(user: User, question: string) {
       return { name, description: tool.description, parameters };
     });
 
-  const system = "You help with procurement. Call one tool when it is needed to answer. Never invent suppliers or policies.";
+  const system = "You help with procurement. Call one tool when it is needed to answer. Never invent suppliers or policies. Questions about contract terms, penalties or rules are answered with search_policies, even when a supplier is named.";
   const { call, text } = await chooseTool(user.orgId, system, question, allowed);
   if (!call) return { answer: text || "I can look up suppliers, search policies or draft a purchase order.", sources: [] };
 

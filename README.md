@@ -138,6 +138,6 @@ Each model call has a 30 second timeout and up to three attempts for rate limits
 
 ## Evaluation and tests
 
-18 scenarios with expected and actual results, latency, tokens and cost: [docs/evaluation.md](docs/evaluation.md).
+19 scenarios with expected and actual results, latency, tokens and cost: [docs/evaluation.md](docs/evaluation.md).
 
 Automated tests in `tests/` cover organization isolation, role permissions, extraction validation, price calculation, workflow execution, approval rules, tool permissions and recovery from a failed step.
