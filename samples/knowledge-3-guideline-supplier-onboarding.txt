@@ -1,7 +1,0 @@
-Supplier onboarding guideline
-
-A new supplier must provide a GST registration certificate and proof of a bank account before the first order.
-
-After the first 3 deliveries the procurement manager reviews the supplier's rating.
-
-A supplier with an on-time delivery rate below 70 percent needs a written note from the procurement manager before any new order.

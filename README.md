@@ -94,7 +94,7 @@ flowchart TD
 
 ## The malicious quotation
 
-A supplier can write anything in a quotation. The protection is in the structure, not in trusting the model to behave:
+A supplier can write anything in a quotation, so the protection is in how the code is built, not in trusting the model:
 
 1. Only the extraction agent reads the document. Its output must fit a fixed schema of items, prices, tax, delivery, payment terms and conditions. There is no field for a recommendation.
 2. Ranking is plain code using those numbers and the supplier's history.
