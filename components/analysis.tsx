@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, money, useAction, type Row } from "@/lib/client";
+import { api, money, useAction, useApi, type Row } from "@/lib/client";
 
 const statusColor = (status: string) =>
   status === "failed" || status === "fail" ? "destructive" : status === "done" || status === "pass" ? "default" : "secondary";
@@ -159,6 +159,46 @@ export function Analysis({ requestId, status, workflow, onChange }: {
         </div>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
+      {workflow && can("ai:logs") && <AiTrace key={`${workflow.status}${workflow.updated_at}`} requestId={requestId} />}
     </section>
+  );
+}
+
+// Every model call this request caused, by workflow step and attempt. Figures only, no document text.
+function AiTrace({ requestId }: { requestId: number }) {
+  const { data = [], error } = useApi<Row[]>(`requests/${requestId}/trace`);
+  const tokens = data.reduce((sum, call) => sum + call.input_tokens + call.output_tokens, 0);
+  const cost = data.reduce((sum, call) => sum + call.cost_usd, 0);
+  return (
+    <details className="rounded border p-3 text-sm">
+      <summary className="cursor-pointer font-semibold">
+        AI trace ({data.length} calls, {tokens} tokens, ${cost.toFixed(4)})
+      </summary>
+      {error && <p className="text-destructive">{error}</p>}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {["Step", "Try", "Purpose", "Tokens in/out", "Cost $", "Latency", "Result"].map((head) => (
+              <TableHead key={head}>{head}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((call) => (
+            <TableRow key={call.id}>
+              <TableCell>{call.step?.replace("_", " ") ?? "-"}</TableCell>
+              <TableCell>{call.attempt ?? "-"}</TableCell>
+              <TableCell>{call.purpose}</TableCell>
+              <TableCell>
+                {call.input_tokens} / {call.output_tokens}
+              </TableCell>
+              <TableCell>{call.cost_usd.toFixed(6)}</TableCell>
+              <TableCell>{call.latency_ms} ms</TableCell>
+              <TableCell>{call.ok ? "ok" : call.error}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </details>
   );
 }

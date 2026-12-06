@@ -1,6 +1,7 @@
 // A small persistent workflow: extract -> compare -> policy_check -> approval (waits for a person) -> purchase_order.
 // Every step is a database row, so a failed run can be resumed without repeating finished steps.
 import { comparisonAgent, extractionAgent, policyAgent, quotationSchema } from "./agents";
+import { trace } from "./ai";
 import type { User } from "./auth";
 import { one, query } from "./db";
 import { HttpError } from "./errors";
@@ -146,13 +147,16 @@ export async function runWorkflow(workflowId: number) {
       await setStatus(run.id, "waiting_approval");
       return;
     }
-    await query(
-      "update workflow_steps set status = 'running', attempts = attempts + 1, error = null, started_at = now() where id = $1",
+    const started = await one(
+      "update workflow_steps set status = 'running', attempts = attempts + 1, error = null, started_at = now() where id = $1 returning attempts",
       [step.id],
     );
     await setStatus(run.id, "running");
     try {
-      const output = await handlers[step.name as keyof typeof handlers](run);
+      // Every model call made inside the step is logged with the request, step and attempt.
+      const output = await trace.run({ requestId: run.requestId, step: step.name, attempt: started!.attempts }, () =>
+        handlers[step.name as keyof typeof handlers](run),
+      );
       await query("update workflow_steps set status = 'done', output = $2, finished_at = now() where id = $1", [
         step.id,
         JSON.stringify(output),

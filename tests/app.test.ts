@@ -10,13 +10,14 @@ import { demoRequestId, loginAs, sampleFile, send, uploadSamples, waitForWorkflo
 
 vi.mock("../lib/mock", { spy: true });
 
-let manager: string, approver: string, employee: string, otherManager: string, superAdmin: string;
+let manager: string, approver: string, employee: string, otherManager: string, superAdmin: string, admin: string, otherAdmin: string;
 let requestId: number;
 
 beforeAll(async () => {
   execSync("npx tsx scripts/seed.ts", { env: process.env, stdio: "pipe" });
-  [manager, approver, employee, otherManager, superAdmin] = await Promise.all(
-    ["manager@acme.test", "approver@acme.test", "employee1@acme.test", "manager@coastal.test", "super@procureai.test"].map(loginAs),
+  [manager, approver, employee, otherManager, superAdmin, admin, otherAdmin] = await Promise.all(
+    ["manager@acme.test", "approver@acme.test", "employee1@acme.test", "manager@coastal.test", "super@procureai.test",
+      "admin@acme.test", "admin@coastal.test"].map(loginAs),
   );
   requestId = await demoRequestId();
 });
@@ -158,6 +159,29 @@ describe("workflow, approval and recovery", () => {
     const attempts = Object.fromEntries(view.workflow.steps.map((s: { name: string; attempts: number }) => [s.name, s.attempts]));
     expect(attempts.extract).toBe(1);
     expect(attempts.compare).toBe(2);
+  });
+
+  it("logs every AI call with its request, step and attempt", async () => {
+    const calls = await query("select step, attempt, purpose, ok from ai_calls where request_id = $1 order by id", [requestId]);
+    const of = (step: string) => calls.filter((c) => c.step === step);
+    expect(calls.every((c) => c.step && c.attempt)).toBe(true);
+    expect(of("extract").map((c) => [c.purpose, c.attempt])).toEqual(Array(3).fill(["extraction", 1]));
+    // The failed first try and the successful retry are both on record, as attempts 1 and 2.
+    expect(of("compare").map((c) => [c.attempt, c.ok])).toEqual([[1, false], [2, true]]);
+    // A search made inside the policy step is logged against it too.
+    expect(of("policy_check").map((c) => c.purpose)).toEqual(["embedding", "policy"]);
+  });
+
+  it("shows the trace only to the admin of the same organization, without any document text", async () => {
+    const trace = await send(admin, "GET", `requests/${requestId}/trace`);
+    expect(trace.status).toBe(200);
+    expect(trace.data.length).toBeGreaterThan(0);
+    expect(Object.keys(trace.data[0]).sort()).toEqual(
+      ["attempt", "cost_usd", "created_at", "error", "id", "input_tokens", "latency_ms", "model", "ok", "output_tokens", "purpose", "step"],
+    );
+    expect(JSON.stringify(trace.data)).not.toContain("Steel rod");
+    expect((await send(manager, "GET", `requests/${requestId}/trace`)).status).toBe(403);
+    expect((await send(otherAdmin, "GET", `requests/${requestId}/trace`)).status).toBe(404);
   });
 
   it("flags the malicious quotation and does not recommend it", async () => {

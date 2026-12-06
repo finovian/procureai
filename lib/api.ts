@@ -346,10 +346,22 @@ const routes: Route[] = [
 
   ["GET", "ai-calls", "ai:logs", async ({ user }) =>
     query(
-      `select id, purpose, model, input_tokens, output_tokens, cost_usd, latency_ms, ok, error, created_at
+      `select id, purpose, model, input_tokens, output_tokens, cost_usd, latency_ms, ok, error, created_at,
+              request_id, step, attempt
          from ai_calls where org_id=$1 order by id desc limit 50`,
       [user.orgId],
     )],
+
+  // Every model call a request caused, in order, with the workflow step and attempt that made it.
+  // It holds figures and short failure reasons only, never prompts or document text.
+  ["GET", "requests/:id/trace", "ai:logs", async ({ user, id }) => {
+    await visibleRequest(user, id);
+    return query(
+      `select id, step, attempt, purpose, model, input_tokens, output_tokens, cost_usd, latency_ms, ok, error, created_at
+         from ai_calls where org_id = $1 and request_id = $2 order by id`,
+      [user.orgId, id],
+    );
+  }],
 ];
 
 function match(method: string, parts: string[]) {

@@ -1,4 +1,5 @@
 // Every model call goes through this file: timeout, retry, output validation and usage logging.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { query } from "./db";
@@ -9,6 +10,11 @@ const EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || "gemini-embedding-2";
 const USD_PER_MILLION = { input: 0.3, output: 2.5, embedding: 0.2 }; // paid list price, for estimates
 const TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 3;
+
+// Says which request, workflow step and attempt a model call belongs to. The workflow sets it around each step,
+// so every call made inside the step (including searches) is logged with it without passing it through each function.
+type Trace = { requestId: number; step: string; attempt: number };
+export const trace = new AsyncLocalStorage<Trace>();
 
 export const isMock = () => process.env.AI_PROVIDER === "mock";
 
@@ -71,10 +77,13 @@ export async function runAi<T>(
 async function log(orgId: number, purpose: string, model: string, usage: Usage, latency: number, error: string | null) {
   const price = model === EMBED_MODEL ? USD_PER_MILLION.embedding : USD_PER_MILLION.input;
   const cost = isMock() ? 0 : (usage.input * price + usage.output * USD_PER_MILLION.output) / 1_000_000;
+  const where = trace.getStore();
   await query(
-    `insert into ai_calls (org_id, purpose, model, input_tokens, output_tokens, cost_usd, latency_ms, ok, error)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [orgId, purpose, isMock() ? "mock" : model, usage.input, usage.output, cost, latency, error === null, error],
+    `insert into ai_calls (org_id, purpose, model, input_tokens, output_tokens, cost_usd, latency_ms, ok, error,
+                           request_id, step, attempt)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [orgId, purpose, isMock() ? "mock" : model, usage.input, usage.output, cost, latency, error === null, error,
+      where?.requestId ?? null, where?.step ?? null, where?.attempt ?? null],
   );
 }
 

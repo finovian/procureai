@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCan } from "@/components/shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,9 +66,11 @@ export default function Admin() {
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">Latest AI calls</h2>
           <Simple
-            heads={["Time", "Purpose", "Model", "Tokens in/out", "Cost $", "Latency", "Result"]}
+            heads={["Time", "Request", "Step", "Purpose", "Model", "Tokens in/out", "Cost $", "Latency", "Result"]}
             rows={(calls.data ?? []).map((c) => [
               new Date(c.created_at).toLocaleString(),
+              c.request_id ? <Link key="r" href={`/requests/${c.request_id}`} className="underline">#{c.request_id}</Link> : "-",
+              c.step ? `${c.step.replace("_", " ")} (try ${c.attempt})` : "-",
               c.purpose,
               c.model,
               `${c.input_tokens} / ${c.output_tokens}`,

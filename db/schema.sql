@@ -139,5 +139,12 @@ create table ai_calls (
   latency_ms int not null,
   ok boolean not null,
   error text,
+  -- Where the call happened. Filled for calls made by a workflow step, empty for the rest.
+  -- No foreign key: the log must survive a workflow being deleted and must never block a model call.
+  request_id int,
+  step text,
+  attempt int,
   created_at timestamptz not null default now()
 );
+
+create index ai_calls_request on ai_calls (org_id, request_id);
