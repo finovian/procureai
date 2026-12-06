@@ -17,7 +17,7 @@ const permissions = {
   "request:create": ["org_admin", "manager", "employee"],
   "request:review": ["org_admin", "manager"],
   "request:approve": ["org_admin", "approver"],
-  "request:reject": ["org_admin", "manager", "approver"],
+  "request:reject": ["org_admin", "approver"],
   "supplier:view": ["org_admin", "manager", "approver"],
   "supplier:manage": ["org_admin", "manager"],
   "knowledge:view": everyone,

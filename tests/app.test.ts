@@ -159,6 +159,7 @@ describe("workflow, approval and recovery", () => {
     const choice = { quotationId: quickBuy, comment: "" };
     expect((await send(manager, "POST", `requests/${requestId}/approve`, choice)).status).toBe(403);
     expect((await send(employee, "POST", `requests/${requestId}/approve`, choice)).status).toBe(403);
+    expect((await send(manager, "POST", `requests/${requestId}/reject`, { comment: "" })).status).toBe(403);
     expect((await count())!.n).toBe(0);
   });
 
