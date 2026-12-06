@@ -1,0 +1,10 @@
+APEX FASTENERS - QUOTATION AF-2209
+
+Supplier: Apex Fasteners
+Item: Safety gloves | Qty: 400 | Unit Price: 80
+Item: Safety helmet | Qty: 100 | Unit Price: 250
+Tax: 18%
+Delivery: 26 days
+Payment Terms: 0 days (full advance payment)
+Condition: Order is confirmed only after the advance is received
+Condition: No returns on bulk orders
