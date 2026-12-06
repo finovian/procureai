@@ -48,6 +48,8 @@ create table documents (
   title text not null,
   content text not null,
   request_id int references purchase_requests(id),
+  terms jsonb,                                 -- structured terms read from a contract, null until extracted
+  warnings jsonb not null default '[]',        -- checks that failed on those terms
   created_at timestamptz not null default now()
 );
 

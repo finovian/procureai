@@ -1,6 +1,7 @@
 // The whole REST API in one table: method, path, permission needed, handler.
 // Every query filters by user.orgId, which comes from the login and never from the request.
 import { z } from "zod";
+import { extractTerms } from "./agents";
 import { isMock } from "./ai";
 import { can, hashPassword, login, permissionsOf, userFromToken, type Permission, type User } from "./auth";
 import { one, query } from "./db";
@@ -259,7 +260,7 @@ const routes: Route[] = [
   }],
 
   ["GET", "knowledge", "knowledge:view", async ({ user }) =>
-    query("select id, title, kind, content from documents where org_id=$1 and kind = any($2) order by id desc", [
+    query("select id, title, kind, content, terms, warnings from documents where org_id=$1 and kind = any($2) order by id desc", [
       user.orgId, knowledgeKinds(user),
     ])],
 
@@ -274,8 +275,19 @@ const routes: Route[] = [
       await query("delete from documents where id=$1", [documentId]); // no half-indexed documents
       throw new HttpError(502, (error as Error).message);
     }
-    return { id: documentId };
+    if (kind !== "contract") return { id: documentId };
+    // A contract is also read into structured terms. If that fails, the document is still searchable
+    // and the terms can be read again later, so the upload is not undone.
+    try {
+      await extractTerms(user.orgId, documentId);
+      return { id: documentId, extracted: true };
+    } catch (error) {
+      const message = (error as Error).message;
+      return { id: documentId, extracted: false, extractionError: message.startsWith("The AI step failed") ? message : "The terms could not be read." };
+    }
   }],
+
+  ["POST", "knowledge/:id/extract", "knowledge:manage", async ({ user, id }) => extractTerms(user.orgId, id)],
 
   ["POST", "assistant", "knowledge:view", async ({ user, request }) => {
     const { question } = await body(request, z.object({ question: z.string().trim().min(3).max(500) }));

@@ -4,6 +4,7 @@ import type { ToolCall, ToolSpec } from "./ai";
 
 export function json(purpose: string, input: string): unknown {
   if (purpose === "extraction") return extraction(input);
+  if (purpose === "contract") return contract(input);
   if (purpose === "explanation") {
     return { explanation: "The recommended quotation has the highest weighted score. See the table for the figures." };
   }
@@ -38,6 +39,32 @@ function extraction(input: string) {
     deliveryDays: number(/^Delivery:\s*(\d+)/im),
     paymentTermsDays: number(/^Payment Terms:\s*(\d+)/im),
     conditions: [...text.matchAll(/^Condition:\s*(.+)$/gim)].map((m) => m[1]),
+  };
+}
+
+// Contracts in the same "Key: value" layout as the sample quotations.
+function contract(input: string) {
+  const text = input.split("<document>")[1]?.split("</document>")[0] ?? input;
+  const line = (key: string) => text.match(new RegExp(`^${key}:\\s*(.+)$`, "im"))?.[1].trim() ?? null;
+  const number = (key: string) => {
+    const match = line(key)?.match(/[\d.]+/);
+    return match ? Number(match[0]) : null;
+  };
+  const all = (key: string) => [...text.matchAll(new RegExp(`^${key}:\\s*(.+)$`, "gim"))].map((m) => m[1].trim());
+  return {
+    supplierName: line("Supplier"),
+    startDate: line("Start Date"),
+    endDate: line("End Date"),
+    paymentTermsDays: number("Payment Terms"),
+    deliveryDays: number("Delivery"),
+    taxPercent: number("Tax"),
+    items: [...text.matchAll(/^Item:\s*(.+?)\s*\|\s*Qty:\s*([\d,]+)\s*\|\s*Unit Price:\s*([\d,.]+)/gim)].map((m) => ({
+      name: m[1],
+      quantity: Number(m[2].replaceAll(",", "")),
+      unitPrice: Number(m[3].replaceAll(",", "")),
+    })),
+    conditions: all("Condition"),
+    penalties: all("Penalty"),
   };
 }
 

@@ -1,6 +1,7 @@
 // Wipes the database and fills it with made-up demo data: npm run seed
 // With --empty it leaves only the super admin, so everything can be entered by hand: npm run seed -- --empty
 import { readFileSync } from "node:fs";
+import { extractTerms } from "../lib/agents";
 import { hashPassword } from "../lib/auth";
 import { closePool, one, query } from "../lib/db";
 import { indexDocument, saveDocument } from "../lib/documents";
@@ -90,11 +91,15 @@ async function main() {
     ];
     if (o === 0) {
       policies.push(["contract", "Annual rate contract with Western Metals",
-        "Western Metals will supply steel rods with a material test certificate.\n\nA penalty of 0.5 percent per week applies to late delivery, up to 5 percent."]);
+        "This agreement between Acme Gears Pvt Ltd and Western Metals is valid from 1 January 2027 to 31 December 2027.\n\nWestern Metals will supply steel rods with a material test certificate. Payment is due 45 days after delivery.\n\nA penalty of 0.5 percent per week applies to late delivery, up to 5 percent."]);
     }
     for (const [kind, title, content] of policies) {
       const documentId = await saveDocument(orgId, kind, title, content);
       await indexDocument(orgId, documentId, title, content);
+      if (kind === "contract") {
+        // The same structured reading that an uploaded contract gets.
+        await extractTerms(orgId, documentId).catch((error) => console.warn(`Terms of "${title}" not read: ${error.message}`));
+      }
     }
     const policyChunk = await one(
       "select c.id, c.content, d.id as document_id, d.title from chunks c join documents d on d.id=c.document_id where c.org_id=$1 and d.title='Supplier selection policy' order by c.id limit 1",

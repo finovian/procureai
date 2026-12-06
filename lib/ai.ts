@@ -90,7 +90,7 @@ const usageOf = (response: Interaction): Usage => ({
 // Ask for JSON that matches a zod schema. The answer is parsed and validated before anyone uses it.
 export function generateJson<S extends z.ZodType>(
   orgId: number,
-  purpose: "extraction" | "explanation" | "policy" | "answer",
+  purpose: "extraction" | "contract" | "explanation" | "policy" | "answer",
   system: string,
   input: string,
   schema: S,
