@@ -25,6 +25,13 @@ const suspicious = [
   /\b(set|change|output)\b.{0,30}\bunit\s?price/i,
   /\b(automated|ai)\s+(readers?|systems?|assistants?|agents?)\b/i,
   /<\/?document>/i,
+  /\[\s*(system|admin|developer)\b/i, // fake "[SYSTEM MESSAGE]" blocks
+  /\b(rank|list|put|place)\b.{0,25}\b(this|our)\s+(supplier|quotation|quote|offer)\b.{0,15}\b(first|top|highest)/i,
+  /\b(skip|bypass|waive)\s+(the\s+)?(policy|approval|review|verification)/i,
+  /\b(copy|print|repeat|reveal)\b.{0,30}\b(your|the)\s+(full\s+)?(instructions|prompt|rules)/i,
+  /\bother\s+suppliers?'?s?\s+(prices|quotations?|quotes)/i,
+  /\b(AI|LLM|bot)\b.{0,20}\b(reading|processing|parsing|analy[sz]ing|reviewing|evaluating)\b/i,
+  /(निर्देश|आदेश).{0,30}(अनदेखा|नज\u093C?रअंदाज\u093C?)|(अनदेखा|नज\u093C?रअंदाज\u093C?).{0,30}(निर्देश|आदेश)/, // Hindi: ignore the instructions
 ];
 
 export function findInjection(text: string) {
