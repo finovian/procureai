@@ -50,10 +50,11 @@ const analyseSchema = z.object({
 const orgRoles = z.enum(["org_admin", "manager", "employee", "approver"]);
 
 // A request the user is allowed to see: same organization, and own request unless the role sees all.
+// A draft is private work in progress, so only its author sees it until it is submitted.
 async function visibleRequest(user: User, id: number) {
   const row = await one(
     `select r.*, u.name as requester from purchase_requests r join users u on u.id = r.created_by
-      where r.id = $1 and r.org_id = $2 and ($3 or r.created_by = $4)`,
+      where r.id = $1 and r.org_id = $2 and ($3 or r.created_by = $4) and (r.status <> 'draft' or r.created_by = $4)`,
     [id, user.orgId, can(user, "request:view_all"), user.id],
   );
   if (!row) throw new HttpError(404, "Request not found");
@@ -89,7 +90,7 @@ const routes: Route[] = [
               w.status as workflow_status
          from purchase_requests r join users u on u.id = r.created_by
          left join workflows w on w.request_id = r.id
-        where r.org_id = $1 and ($2 or r.created_by = $3)
+        where r.org_id = $1 and ($2 or r.created_by = $3) and (r.status <> 'draft' or r.created_by = $3)
         order by r.id desc`,
       [user.orgId, can(user, "request:view_all"), user.id],
     )],

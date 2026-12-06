@@ -66,6 +66,29 @@ describe("role permissions", () => {
   });
 });
 
+describe("drafts", () => {
+  it("shows a draft only to the person who wrote it, until they submit it", async () => {
+    const title = "Draft only for me";
+    const created = await send(employee, "POST", "requests", {
+      title, department: "Stores", priority: "low", budget: 1000, neededBy: "2027-03-01", items: [{ name: "Gloves", quantity: 5 }],
+    });
+    const id = created.data.id;
+    const titles = async (cookie: string) => (await send(cookie, "GET", "requests")).data.map((r: { title: string }) => r.title);
+
+    expect(await titles(employee)).toContain(title);
+    expect((await send(employee, "GET", `requests/${id}`)).status).toBe(200);
+    for (const cookie of [manager, approver, admin]) {
+      expect(await titles(cookie)).not.toContain(title);
+      expect((await send(cookie, "GET", `requests/${id}`)).status).toBe(404);
+      expect((await send(cookie, "POST", `requests/${id}/comments`, { comment: "hello" })).status).toBe(404);
+    }
+
+    expect((await send(employee, "POST", `requests/${id}/submit`)).status).toBe(200);
+    expect(await titles(manager)).toContain(title);
+    expect((await send(manager, "GET", `requests/${id}`)).status).toBe(200);
+  });
+});
+
 describe("structured output and pricing", () => {
   const data: QuotationData = {
     items: [{ name: "Rod", quantity: 3, unitPrice: 0.1 }],
